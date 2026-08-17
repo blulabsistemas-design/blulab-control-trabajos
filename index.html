@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Control de Trabajos — Registro semanal</title>
+<style>
+  :root{
+    --bg:#f5f5f5;
+    --panel:#ffffff;
+    --border:#e0e0e0;
+    --text:#1a1a1a;
+    --text-muted:#6b6b6b;
+    --accent-inicio:#1f9d55;
+    --accent-avance:#2563eb;
+    --accent-terminacion:#dc2626;
+    --radius:10px;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{
+    max-width:640px;
+    margin:0 auto;
+    padding:20px 16px 48px;
+  }
+  header{
+    margin-bottom:20px;
+  }
+  h1{
+    font-size:1.4rem;
+    margin:0 0 6px;
+    font-weight:700;
+  }
+  .subtitle{
+    font-size:0.92rem;
+    color:var(--text-muted);
+    line-height:1.4;
+    margin:0;
+  }
+  .card{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    padding:16px;
+    margin-bottom:16px;
+  }
+  .card h2{
+    font-size:0.85rem;
+    text-transform:uppercase;
+    letter-spacing:0.04em;
+    color:var(--text-muted);
+    margin:0 0 12px;
+    font-weight:600;
+  }
+  label{
+    display:block;
+    font-size:0.88rem;
+    font-weight:600;
+    margin-bottom:6px;
+    margin-top:14px;
+  }
+  label:first-of-type{margin-top:0;}
+  label .opcional{
+    font-weight:400;
+    color:var(--text-muted);
+    font-size:0.82rem;
+  }
+  input[type="text"],
+  input[type="date"],
+  input[type="week"],
+  textarea{
+    width:100%;
+    padding:11px 12px;
+    font-size:1rem;
+    border:1px solid var(--border);
+    border-radius:8px;
+    background:#fafafa;
+    color:var(--text);
+    font-family:inherit;
+  }
+  input:focus,textarea:focus{
+    outline:2px solid #999;
+    outline-offset:1px;
+    background:#fff;
+  }
+  textarea{
+    min-height:100px;
+    resize:vertical;
+  }
+  .fila-fechas{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:12px;
+  }
+  .sugerencias{
+    display:flex;
+    flex-wrap:wrap;
+    gap:6px;
+    margin-top:8px;
+  }
+  .sugerencia{
+    font-size:0.78rem;
+    padding:5px 10px;
+    background:#eee;
+    border:1px solid var(--border);
+    border-radius:999px;
+    cursor:pointer;
+    color:var(--text-muted);
+  }
+  .sugerencia:hover{background:#e2e2e2;}
+  .nota-privacidad{
+    font-size:0.76rem;
+    color:var(--text-muted);
+    margin-top:14px;
+    padding-top:12px;
+    border-top:1px solid var(--border);
+  }
+
+  /* Tipo de notificacion */
+  .tipos{
+    display:grid;
+    grid-template-columns:1fr 1fr 1fr;
+    gap:8px;
+  }
+  .tipo-btn{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:4px;
+    padding:12px 6px;
+    border-radius:8px;
+    border:2px solid var(--border);
+    background:#fafafa;
+    cursor:pointer;
+    font-size:0.78rem;
+    font-weight:600;
+    color:var(--text-muted);
+  }
+  .tipo-btn .icono{font-size:1.3rem;}
+  .tipo-btn[aria-pressed="true"][data-tipo="inicio"]{
+    border-color:var(--accent-inicio);
+    background:#eafaf1;
+    color:var(--accent-inicio);
+  }
+  .tipo-btn[aria-pressed="true"][data-tipo="avance"]{
+    border-color:var(--accent-avance);
+    background:#eaf1fd;
+    color:var(--accent-avance);
+  }
+  .tipo-btn[aria-pressed="true"][data-tipo="terminacion"]{
+    border-color:var(--accent-terminacion);
+    background:#fdeaea;
+    color:var(--accent-terminacion);
+  }
+
+  /* Vista previa */
+  .preview-header{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+  }
+  .preview-box{
+    white-space:pre-wrap;
+    word-wrap:break-word;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:0.88rem;
+    line-height:1.5;
+    background:#fafafa;
+    border:1px solid var(--border);
+    border-radius:8px;
+    padding:14px;
+    min-height:120px;
+  }
+  .badge-tipo{
+    font-size:0.72rem;
+    font-weight:700;
+    padding:3px 9px;
+    border-radius:999px;
+  }
+  .badge-tipo[data-tipo="inicio"]{background:#eafaf1;color:var(--accent-inicio);}
+  .badge-tipo[data-tipo="avance"]{background:#eaf1fd;color:var(--accent-avance);}
+  .badge-tipo[data-tipo="terminacion"]{background:#fdeaea;color:var(--accent-terminacion);}
+
+  /* Botones de accion */
+  .acciones{
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+  }
+  .btn{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+    padding:14px 16px;
+    font-size:1rem;
+    font-weight:700;
+    border-radius:8px;
+    border:1px solid var(--border);
+    background:#fff;
+    color:var(--text);
+    cursor:pointer;
+    width:100%;
+  }
+  .btn:active{background:#f0f0f0;}
+  .btn-whatsapp{
+    background:#1f9d55;
+    color:#fff;
+    border-color:#1f9d55;
+  }
+  .btn-whatsapp:active{background:#188044;}
+  .btn-primario{
+    background:var(--text);
+    color:#fff;
+    border-color:var(--text);
+  }
+  .btn-primario:active{background:#333;}
+
+  .aviso{
+    font-size:0.85rem;
+    color:var(--accent-terminacion);
+    margin-bottom:12px;
+    padding:10px 12px;
+    background:#fdeaea;
+    border:1px solid #f3c6c6;
+    border-radius:8px;
+    display:none;
+  }
+  .aviso.visible{display:block;}
+
+  .feedback{
+    display:inline-block;
+    font-size:0.85rem;
+    font-weight:600;
+    color:var(--accent-inicio);
+    margin-left:8px;
+    opacity:0;
+    transition:opacity 0.2s;
+  }
+  .feedback.visible{opacity:1;}
+
+  footer{
+    text-align:center;
+    font-size:0.75rem;
+    color:var(--text-muted);
+    margin-top:24px;
+  }
+
+  @media (min-width:600px){
+    .wrap{padding-top:32px;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Registro semanal de trabajos</h1>
+    <p class="subtitle">Registra el trabajo, selecciona el tipo de notificación y genera un mensaje listo para compartir en el grupo.</p>
+  </header>
+
+  <section class="card">
+    <h2>Tipo de notificación</h2>
+    <div class="tipos" role="group" aria-label="Tipo de notificación">
+      <button type="button" class="tipo-btn" data-tipo="inicio" aria-pressed="true">
+        <span class="icono">🟢</span><span>INICIO</span>
+      </button>
+      <button type="button" class="tipo-btn" data-tipo="avance" aria-pressed="false">
+        <span class="icono">🔵</span><span>AVANCE SEMANAL</span>
+      </button>
+      <button type="button" class="tipo-btn" data-tipo="terminacion" aria-pressed="false">
+        <span class="icono">🔴</span><span>TERMINACIÓN</span>
+      </button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Datos del trabajo</h2>
+    <form id="form-trabajo" autocomplete="off">
+      <label for="proyecto">Proyecto / Cliente</label>
+      <input type="text" id="proyecto" name="proyecto" placeholder="Ej. Torre Norte — Cliente ABC">
+      <div class="sugerencias" id="sug-proyecto"></div>
+
+      <label for="ubicacion">Ubicación</label>
+      <input type="text" id="ubicacion" name="ubicacion" placeholder="Ej. Av. Central 123, Piso 4">
+      <div class="sugerencias" id="sug-ubicacion"></div>
+
+      <label for="responsable">Responsable</label>
+      <input type="text" id="responsable" name="responsable" placeholder="Ej. Juan Pérez">
+      <div class="sugerencias" id="sug-responsable"></div>
+
+      <label for="semana">Semana</label>
+      <input type="week" id="semana" name="semana">
+
+      <label for="trabajo">Trabajo a realizar</label>
+      <textarea id="trabajo" name="trabajo" placeholder="Describe el trabajo o avance..."></textarea>
+
+      <div class="fila-fechas">
+        <div>
+          <label for="fecha-inicio" id="label-fecha-inicio">Fecha de inicio</label>
+          <input type="date" id="fecha-inicio" name="fecha-inicio">
+        </div>
+        <div>
+          <label for="fecha-fin" id="label-fecha-fin">Terminación estimada</label>
+          <input type="date" id="fecha-fin" name="fecha-fin">
+        </div>
+      </div>
+
+      <label for="observaciones">Observaciones <span class="opcional">(opcional)</span></label>
+      <textarea id="observaciones" name="observaciones" placeholder="Notas adicionales..."></textarea>
+
+      <p class="nota-privacidad">Los datos frecuentes se guardan únicamente en este dispositivo.</p>
+    </form>
+  </section>
+
+  <section class="card">
+    <div class="preview-header">
+      <h2 style="margin:0;">Vista previa</h2>
+      <span class="badge-tipo" data-tipo="inicio" id="badge-tipo">🟢 INICIO</span>
+    </div>
+    <div class="preview-box" id="preview" style="margin-top:12px;"></div>
+  </section>
+
+  <div class="aviso" id="aviso-validacion"></div>
+
+  <section class="card acciones">
+    <button type="button" class="btn btn-whatsapp" id="btn-whatsapp">
+      <span>WhatsApp</span>
+    </button>
+    <button type="button" class="btn btn-primario" id="btn-compartir">
+      <span>Compartir</span>
+    </button>
+    <button type="button" class="btn" id="btn-copiar">
+      <span>Copiar</span><span class="feedback" id="feedback-copiar">Copiado ✓</span>
+    </button>
+  </section>
+
+  <footer>
+    Control de Trabajos — BLULAB · Herramienta operativa independiente
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  var STORAGE_KEYS = {
+    proyecto: "ct_recientes_proyecto",
+    ubicacion: "ct_recientes_ubicacion",
+    responsable: "ct_recientes_responsable"
+  };
+  var MAX_RECIENTES = 6;
+
+  var tipoActual = "inicio";
+
+  var campos = {
+    proyecto: document.getElementById("proyecto"),
+    ubicacion: document.getElementById("ubicacion"),
+    responsable: document.getElementById("responsable"),
+    semana: document.getElementById("semana"),
+    trabajo: document.getElementById("trabajo"),
+    fechaInicio: document.getElementById("fecha-inicio"),
+    fechaFin: document.getElementById("fecha-fin"),
+    observaciones: document.getElementById("observaciones")
+  };
+
+  var preview = document.getElementById("preview");
+  var badgeTipo = document.getElementById("badge-tipo");
+  var avisoValidacion = document.getElementById("aviso-validacion");
+  var labelFechaInicio = document.getElementById("label-fecha-inicio");
+  var labelFechaFin = document.getElementById("label-fecha-fin");
+
+  var tipoBotones = Array.prototype.slice.call(document.querySelectorAll(".tipo-btn"));
+
+  var TIPO_INFO = {
+    inicio: { icono: "🟢", etiqueta: "INICIO" },
+    avance: { icono: "🔵", etiqueta: "AVANCE SEMANAL" },
+    terminacion: { icono: "🔴", etiqueta: "TERMINACIÓN" }
+  };
+
+  function leerRecientes(clave){
+    try{
+      var raw = localStorage.getItem(clave);
+      return raw ? JSON.parse(raw) : [];
+    }catch(e){
+      return [];
+    }
+  }
+
+  function guardarReciente(clave, valor){
+    valor = (valor || "").trim();
+    if(!valor) return;
+    try{
+      var lista = leerRecientes(clave);
+      lista = lista.filter(function(v){ return v !== valor; });
+      lista.unshift(valor);
+      lista = lista.slice(0, MAX_RECIENTES);
+      localStorage.setItem(clave, JSON.stringify(lista));
+    }catch(e){
+      /* almacenamiento no disponible; continuar sin memoria */
+    }
+  }
+
+  function renderSugerencias(campoId, clave, inputEl){
+    var contenedor = document.getElementById("sug-" + campoId);
+    if(!contenedor) return;
+    var lista = leerRecientes(clave);
+    contenedor.innerHTML = "";
+    lista.forEach(function(valor){
+      var span = document.createElement("span");
+      span.className = "sugerencia";
+      span.textContent = valor;
+      span.addEventListener("click", function(){
+        inputEl.value = valor;
+        actualizarPreview();
+      });
+      contenedor.appendChild(span);
+    });
+  }
+
+  function refrescarTodasSugerencias(){
+    renderSugerencias("proyecto", STORAGE_KEYS.proyecto, campos.proyecto);
+    renderSugerencias("ubicacion", STORAGE_KEYS.ubicacion, campos.ubicacion);
+    renderSugerencias("responsable", STORAGE_KEYS.responsable, campos.responsable);
+  }
+
+  function formatearFecha(valor){
+    if(!valor) return "";
+    var partes = valor.split("-");
+    if(partes.length !== 3) return valor;
+    return partes[2] + "/" + partes[1] + "/" + partes[0];
+  }
+
+  function construirMensaje(){
+    var proyecto = campos.proyecto.value.trim() || "—";
+    var ubicacion = campos.ubicacion.value.trim() || "—";
+    var responsable = campos.responsable.value.trim() || "—";
+    var trabajo = campos.trabajo.value.trim() || "—";
+    var fechaInicio = formatearFecha(campos.fechaInicio.value) || "—";
+    var fechaFin = formatearFecha(campos.fechaFin.value) || "—";
+    var observaciones = campos.observaciones.value.trim();
+
+    var lineas = [];
+
+    if(tipoActual === "inicio"){
+      lineas.push("🟢 INICIO DE TRABAJOS");
+      lineas.push("");
+      lineas.push("Proyecto / Cliente: " + proyecto);
+      lineas.push("Ubicación: " + ubicacion);
+      lineas.push("Responsable: " + responsable);
+      lineas.push("");
+      lineas.push("Trabajo:");
+      lineas.push(trabajo);
+      lineas.push("");
+      lineas.push("Fecha de inicio: " + fechaInicio);
+      lineas.push("Terminación estimada: " + fechaFin);
+      if(observaciones){
+        lineas.push("");
+        lineas.push("Observaciones:");
+        lineas.push(observaciones);
+      }
+    } else if(tipoActual === "avance"){
+      lineas.push("🔵 AVANCE SEMANAL DE TRABAJOS");
+      lineas.push("");
+      lineas.push("Proyecto / Cliente: " + proyecto);
+      lineas.push("Ubicación: " + ubicacion);
+      lineas.push("Responsable: " + responsable);
+      lineas.push("");
+      lineas.push("Trabajo / avance:");
+      lineas.push(trabajo);
+      lineas.push("");
+      lineas.push("Fecha de inicio: " + fechaInicio);
+      lineas.push("Terminación estimada: " + fechaFin);
+      if(observaciones){
+        lineas.push("");
+        lineas.push("Observaciones:");
+        lineas.push(observaciones);
+      }
+    } else {
+      lineas.push("🔴 TERMINACIÓN DE TRABAJOS");
+      lineas.push("");
+      lineas.push("Proyecto / Cliente: " + proyecto);
+      lineas.push("Ubicación: " + ubicacion);
+      lineas.push("Responsable: " + responsable);
+      lineas.push("");
+      lineas.push("Trabajo terminado:");
+      lineas.push(trabajo);
+      lineas.push("");
+      lineas.push("Fecha de terminación: " + fechaFin);
+      if(observaciones){
+        lineas.push("");
+        lineas.push("Observaciones:");
+        lineas.push(observaciones);
+      }
+    }
+
+    return lineas.join("\n");
+  }
+
+  function actualizarPreview(){
+    preview.textContent = construirMensaje();
+    var info = TIPO_INFO[tipoActual];
+    badgeTipo.setAttribute("data-tipo", tipoActual);
+    badgeTipo.textContent = info.icono + " " + info.etiqueta;
+
+    if(tipoActual === "terminacion"){
+      labelFechaInicio.style.display = "none";
+      campos.fechaInicio.style.display = "none";
+    } else {
+      labelFechaInicio.style.display = "";
+      campos.fechaInicio.style.display = "";
+    }
+    labelFechaFin.textContent = (tipoActual === "terminacion") ? "Fecha de terminación" : "Terminación estimada";
+  }
+
+  function seleccionarTipo(tipo){
+    tipoActual = tipo;
+    tipoBotones.forEach(function(btn){
+      var activo = btn.getAttribute("data-tipo") === tipo;
+      btn.setAttribute("aria-pressed", activo ? "true" : "false");
+    });
+    actualizarPreview();
+  }
+
+  tipoBotones.forEach(function(btn){
+    btn.addEventListener("click", function(){
+      seleccionarTipo(btn.getAttribute("data-tipo"));
+    });
+  });
+
+  Object.keys(campos).forEach(function(k){
+    campos[k].addEventListener("input", actualizarPreview);
+  });
+
+  function validarCamposEsenciales(){
+    var faltantes = [];
+    if(!campos.proyecto.value.trim()) faltantes.push("Proyecto / Cliente");
+    if(!campos.ubicacion.value.trim()) faltantes.push("Ubicación");
+    if(!campos.responsable.value.trim()) faltantes.push("Responsable");
+    if(!campos.trabajo.value.trim()) faltantes.push("Trabajo a realizar");
+    return faltantes;
+  }
+
+  function mostrarAviso(faltantes){
+    if(faltantes.length === 0){
+      avisoValidacion.classList.remove("visible");
+      avisoValidacion.textContent = "";
+      return false;
+    }
+    avisoValidacion.textContent = "Faltan datos: " + faltantes.join(", ") + ".";
+    avisoValidacion.classList.add("visible");
+    return true;
+  }
+
+  function guardarRecientesActuales(){
+    guardarReciente(STORAGE_KEYS.proyecto, campos.proyecto.value);
+    guardarReciente(STORAGE_KEYS.ubicacion, campos.ubicacion.value);
+    guardarReciente(STORAGE_KEYS.responsable, campos.responsable.value);
+    refrescarTodasSugerencias();
+  }
+
+  function prepararEnvio(){
+    var faltantes = validarCamposEsenciales();
+    mostrarAviso(faltantes);
+    guardarRecientesActuales();
+    return construirMensaje();
+  }
+
+  document.getElementById("btn-whatsapp").addEventListener("click", function(){
+    var mensaje = prepararEnvio();
+    var url = "https://wa.me/?text=" + encodeURIComponent(mensaje);
+    window.open(url, "_blank");
+  });
+
+  document.getElementById("btn-compartir").addEventListener("click", function(){
+    var mensaje = prepararEnvio();
+    if(navigator.share){
+      navigator.share({ text: mensaje }).catch(function(){ /* usuario canceló o no soportado */ });
+    } else {
+      var url = "https://wa.me/?text=" + encodeURIComponent(mensaje);
+      window.open(url, "_blank");
+    }
+  });
+
+  document.getElementById("btn-copiar").addEventListener("click", function(){
+    var mensaje = prepararEnvio();
+    var feedback = document.getElementById("feedback-copiar");
+
+    function mostrarFeedback(){
+      feedback.classList.add("visible");
+      setTimeout(function(){ feedback.classList.remove("visible"); }, 1600);
+    }
+
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(mensaje).then(mostrarFeedback).catch(function(){
+        copiarFallback(mensaje);
+        mostrarFeedback();
+      });
+    } else {
+      copiarFallback(mensaje);
+      mostrarFeedback();
+    }
+  });
+
+  function copiarFallback(texto){
+    var textarea = document.createElement("textarea");
+    textarea.value = texto;
+    textarea.style.position = "fixed";
+    textarea.style.opacity = "0";
+    document.body.appendChild(textarea);
+    textarea.focus();
+    textarea.select();
+    try{ document.execCommand("copy"); }catch(e){ /* sin soporte de copia */ }
+    document.body.removeChild(textarea);
+  }
+
+  refrescarTodasSugerencias();
+  actualizarPreview();
+})();
+</script>
+</body>
+</html>
