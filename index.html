@@ -114,6 +114,46 @@
     color:var(--text-muted);
   }
   .sugerencia:hover{background:#e2e2e2;}
+
+  /* Identificador de trabajo */
+  .id-row{
+    display:flex;
+    gap:8px;
+    align-items:stretch;
+  }
+  .id-row input[type="text"]{
+    flex:1;
+  }
+  .btn-id{
+    flex-shrink:0;
+    padding:0 14px;
+    font-size:0.8rem;
+    font-weight:700;
+    border-radius:8px;
+    border:1px solid var(--border);
+    background:#fafafa;
+    color:var(--text);
+    cursor:pointer;
+    white-space:nowrap;
+  }
+  .btn-id:active{background:#eee;}
+  .btn-id[hidden]{display:none;}
+  .id-hint{
+    font-size:0.78rem;
+    color:var(--text-muted);
+    margin:6px 0 0;
+  }
+  .btn-id-link{
+    background:none;
+    border:none;
+    padding:0;
+    color:var(--text);
+    font-weight:600;
+    font-size:0.78rem;
+    text-decoration:underline;
+    cursor:pointer;
+    margin-left:8px;
+  }
   .nota-privacidad{
     font-size:0.76rem;
     color:var(--text-muted);
@@ -282,6 +322,18 @@
   <section class="card">
     <h2>Datos del trabajo</h2>
     <form id="form-trabajo" autocomplete="off">
+      <label for="id-trabajo">ID del trabajo</label>
+      <div class="id-row">
+        <input type="text" id="id-trabajo" name="id-trabajo" placeholder="CT-AAAAMMDD-XXX" list="lista-ids-recientes">
+        <button type="button" class="btn-id" id="btn-generar-id">Nuevo ID</button>
+      </div>
+      <datalist id="lista-ids-recientes"></datalist>
+      <p class="id-hint">
+        <span id="id-hint-texto">Se genera automáticamente al crear un Inicio.</span>
+        <button type="button" class="btn-id-link" id="btn-copiar-id">Copiar ID</button>
+        <span class="feedback" id="feedback-copiar-id">Copiado ✓</span>
+      </p>
+
       <label for="proyecto">Proyecto / Cliente</label>
       <input type="text" id="proyecto" name="proyecto" placeholder="Ej. Torre Norte — Cliente ABC">
       <div class="sugerencias" id="sug-proyecto"></div>
@@ -356,9 +408,14 @@
   };
   var MAX_RECIENTES = 6;
 
+  var STORAGE_KEY_CONTADORES = "ct_contadores_id";
+  var STORAGE_KEY_TRABAJOS = "ct_trabajos_recientes";
+  var MAX_TRABAJOS_RECIENTES = 20;
+
   var tipoActual = "inicio";
 
   var campos = {
+    idTrabajo: document.getElementById("id-trabajo"),
     proyecto: document.getElementById("proyecto"),
     ubicacion: document.getElementById("ubicacion"),
     responsable: document.getElementById("responsable"),
@@ -368,6 +425,10 @@
     fechaFin: document.getElementById("fecha-fin"),
     observaciones: document.getElementById("observaciones")
   };
+
+  var btnGenerarId = document.getElementById("btn-generar-id");
+  var btnCopiarId = document.getElementById("btn-copiar-id");
+  var idHintTexto = document.getElementById("id-hint-texto");
 
   var preview = document.getElementById("preview");
   var badgeTipo = document.getElementById("badge-tipo");
@@ -436,7 +497,106 @@
     return partes[2] + "/" + partes[1] + "/" + partes[0];
   }
 
+  function pad(n, ancho){
+    var s = String(n);
+    while(s.length < ancho) s = "0" + s;
+    return s;
+  }
+
+  function fechaAAAAMMDD(date){
+    return "" + date.getFullYear() + pad(date.getMonth() + 1, 2) + pad(date.getDate(), 2);
+  }
+
+  function generarNuevoId(){
+    var hoy = fechaAAAAMMDD(new Date());
+    var contadores = {};
+    try{
+      var raw = localStorage.getItem(STORAGE_KEY_CONTADORES);
+      contadores = raw ? JSON.parse(raw) : {};
+    }catch(e){
+      contadores = {};
+    }
+    var siguiente = (contadores[hoy] || 0) + 1;
+    contadores[hoy] = siguiente;
+    try{
+      localStorage.setItem(STORAGE_KEY_CONTADORES, JSON.stringify(contadores));
+    }catch(e){
+      /* almacenamiento no disponible; el ID igual se genera para esta sesión */
+    }
+    return "CT-" + hoy + "-" + pad(siguiente, 3);
+  }
+
+  function fechaCreacionDesdeId(id){
+    var m = /^CT-(\d{4})(\d{2})(\d{2})-\d{3}$/.exec(id);
+    if(!m) return new Date().toISOString().slice(0, 10);
+    return m[1] + "-" + m[2] + "-" + m[3];
+  }
+
+  function descripcionBreve(texto){
+    texto = (texto || "").trim();
+    if(texto.length <= 80) return texto;
+    return texto.slice(0, 77) + "...";
+  }
+
+  function leerTrabajosRecientes(){
+    try{
+      var raw = localStorage.getItem(STORAGE_KEY_TRABAJOS);
+      return raw ? JSON.parse(raw) : [];
+    }catch(e){
+      return [];
+    }
+  }
+
+  function buscarTrabajoPorId(id){
+    var lista = leerTrabajosRecientes();
+    for(var i = 0; i < lista.length; i++){
+      if(lista[i].id === id) return lista[i];
+    }
+    return null;
+  }
+
+  function renderListaIds(){
+    var datalist = document.getElementById("lista-ids-recientes");
+    if(!datalist) return;
+    var lista = leerTrabajosRecientes();
+    datalist.innerHTML = "";
+    lista.forEach(function(t){
+      var opt = document.createElement("option");
+      opt.value = t.id;
+      opt.label = t.id + (t.proyecto ? " — " + t.proyecto : "");
+      datalist.appendChild(opt);
+    });
+  }
+
+  function guardarTrabajoReciente(registro){
+    if(!registro.id) return;
+    try{
+      var lista = leerTrabajosRecientes();
+      lista = lista.filter(function(t){ return t.id !== registro.id; });
+      lista.unshift(registro);
+      lista = lista.slice(0, MAX_TRABAJOS_RECIENTES);
+      localStorage.setItem(STORAGE_KEY_TRABAJOS, JSON.stringify(lista));
+    }catch(e){
+      /* almacenamiento no disponible; continuar sin memoria de trabajos */
+    }
+    renderListaIds();
+  }
+
+  function actualizarUiSegunTipo(){
+    var esInicio = tipoActual === "inicio";
+    btnGenerarId.hidden = !esInicio;
+    if(esInicio){
+      idHintTexto.textContent = "Se genera automáticamente. Usa “Nuevo ID” si es otro trabajo.";
+      if(!campos.idTrabajo.value.trim()){
+        campos.idTrabajo.value = generarNuevoId();
+      }
+    } else {
+      idHintTexto.textContent = "Escribe o selecciona el ID del trabajo original (Inicio).";
+    }
+  }
+
   function construirMensaje(){
+    var id = campos.idTrabajo.value.trim() || "—";
     var proyecto = campos.proyecto.value.trim() || "—";
     var ubicacion = campos.ubicacion.value.trim() || "—";
     var responsable = campos.responsable.value.trim() || "—";
@@ -449,6 +609,7 @@
 
     if(tipoActual === "inicio"){
       lineas.push("🟢 INICIO DE TRABAJOS");
+      lineas.push("ID: " + id);
       lineas.push("");
       lineas.push("Proyecto / Cliente: " + proyecto);
       lineas.push("Ubicación: " + ubicacion);
@@ -466,6 +627,7 @@
       }
     } else if(tipoActual === "avance"){
       lineas.push("🔵 AVANCE SEMANAL DE TRABAJOS");
+      lineas.push("ID: " + id);
       lineas.push("");
       lineas.push("Proyecto / Cliente: " + proyecto);
       lineas.push("Ubicación: " + ubicacion);
@@ -483,6 +645,7 @@
       }
     } else {
       lineas.push("🔴 TERMINACIÓN DE TRABAJOS");
+      lineas.push("ID: " + id);
       lineas.push("");
       lineas.push("Proyecto / Cliente: " + proyecto);
       lineas.push("Ubicación: " + ubicacion);
@@ -524,6 +687,7 @@
       var activo = btn.getAttribute("data-tipo") === tipo;
       btn.setAttribute("aria-pressed", activo ? "true" : "false");
     });
+    actualizarUiSegunTipo();
     actualizarPreview();
   }
 
@@ -535,6 +699,37 @@
 
   Object.keys(campos).forEach(function(k){
     campos[k].addEventListener("input", actualizarPreview);
+  });
+
+  campos.idTrabajo.addEventListener("change", function(){
+    var id = campos.idTrabajo.value.trim();
+    if(id) aplicarDatosDeTrabajo(id);
+  });
+
+  btnGenerarId.addEventListener("click", function(){
+    campos.idTrabajo.value = generarNuevoId();
+    actualizarPreview();
+  });
+
+  btnCopiarId.addEventListener("click", function(){
+    var id = campos.idTrabajo.value.trim();
+    if(!id) return;
+    var feedback = document.getElementById("feedback-copiar-id");
+
+    function mostrarFeedback(){
+      feedback.classList.add("visible");
+      setTimeout(function(){ feedback.classList.remove("visible"); }, 1600);
+    }
+
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(id).then(mostrarFeedback).catch(function(){
+        copiarFallback(id);
+        mostrarFeedback();
+      });
+    } else {
+      copiarFallback(id);
+      mostrarFeedback();
+    }
   });
 
   function validarCamposEsenciales(){
@@ -562,6 +757,54 @@
     guardarReciente(STORAGE_KEYS.ubicacion, campos.ubicacion.value);
     guardarReciente(STORAGE_KEYS.responsable, campos.responsable.value);
     refrescarTodasSugerencias();
+
+    var id = campos.idTrabajo.value.trim();
+    if(id){
+      guardarTrabajoReciente({
+        id: id,
+        proyecto: campos.proyecto.value.trim(),
+        ubicacion: campos.ubicacion.value.trim(),
+        responsable: campos.responsable.value.trim(),
+        descripcionBreve: descripcionBreve(campos.trabajo.value),
+        fechaCreacion: fechaCreacionDesdeId(id)
+      });
+    }
+  }
+
+  function aplicarDatosDeTrabajo(id){
+    var registro = buscarTrabajoPorId(id);
+    if(!registro) return;
+
+    var candidatos = {
+      proyecto: registro.proyecto || "",
+      ubicacion: registro.ubicacion || "",
+      responsable: registro.responsable || ""
+    };
+
+    var hayConflicto = false;
+    Object.keys(candidatos).forEach(function(k){
+      var actual = campos[k].value.trim();
+      if(actual && candidatos[k] && actual !== candidatos[k]){
+        hayConflicto = true;
+      }
+    });
+
+    var reemplazarTodo = true;
+    if(hayConflicto){
+      reemplazarTodo = window.confirm(
+        "El ID " + id + " tiene datos guardados de Proyecto, Ubicación o Responsable distintos a los que ya escribiste.\n¿Reemplazarlos con los datos guardados de ese trabajo?"
+      );
+    }
+
+    Object.keys(candidatos).forEach(function(k){
+      var actual = campos[k].value.trim();
+      if(!candidatos[k]) return;
+      if(reemplazarTodo || !actual){
+        campos[k].value = candidatos[k];
+      }
+    });
+
+    actualizarPreview();
   }
 
   function prepararEnvio(){
@@ -620,6 +863,8 @@
   }
 
   refrescarTodasSugerencias();
+  renderListaIds();
+  actualizarUiSegunTipo();
   actualizarPreview();
 })();
 </script>
